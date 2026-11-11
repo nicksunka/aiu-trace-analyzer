@@ -413,7 +413,7 @@ class Acelyzer:
                             help="Enable an experimental per-job time-stamp adjustment.")
 
         parser.add_argument("--disable_input_warnings", action="store_true", default=False,
-                            help="Disable warnings encountered while ingesting data.")
+                            help="Disable advisory input sanity warnings.")
 
         parser.add_argument("--comm_summarize_seq", action="store_true",
                             default=self.defaults["comm_summ"],
