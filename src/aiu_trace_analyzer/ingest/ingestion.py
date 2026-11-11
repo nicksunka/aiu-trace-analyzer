@@ -4,16 +4,13 @@ import gzip
 import json
 import re
 import pathlib  # for multifile patterns
-import math
 from copy import deepcopy
 from typing import Optional
 
 import aiu_trace_analyzer.logger as aiulog
 from aiu_trace_analyzer.types import (
     TraceEvent,
-    TraceWarning,
     GlobalIngestData)
-from aiu_trace_analyzer.hw_data import has_hw_ts, get_hw_ts
 from aiu_trace_analyzer.dialect import (
     InputDialect,
     InputDialectFLEX,
@@ -56,30 +53,11 @@ class AbstractTraceIngest:
             jobdata: GlobalIngestData = GlobalIngestData(),
             data_dialect: InputDialect = InputDialectTORCH(),
             scale: float = 1.0,
-            show_warnings: bool = True,
             verification_mode: bool = False) -> None:
         self.source_uri = source_uri
         self.scale = scale
         self.ts_offset = None
         self.rank_pid = -1
-        self.show_warnings = show_warnings
-        self.warnings: dict[str, TraceWarning] = {
-            "zero_duration": TraceWarning(
-                name="zero_duration",
-                text=f"Ingestion: ..{str(source_uri)[-15:]} Detected 'CompleteEvent' type (ph=X) with zero duration. "
-                     "This should be an 'InstantEvent' type (ph=i). Events: {d[count]}",
-                data={"count": 0}),
-            "negative_duration": TraceWarning(
-                name="negative_duration",
-                text="Ingestion: detected negative duration event(s). Events ignored:{d[count]}",
-                data={"count": 0}),
-            "zero_with_hw_time": TraceWarning(
-                name="zero_with_hw_time",
-                text=f"Ingestion: ..{str(source_uri)[-15:]} Detected "
-                     "{d[count]} events with zero wallclock but nonzero HW time. "
-                     "Indication of time calibration errors during trace capture.",
-                data={"count": 0})
-        }
         self.verification_mode = verification_mode
         self._initialized = False
         self.other_metadata = {}
@@ -232,13 +210,6 @@ class AbstractTraceIngest:
         else:
             return "args"
 
-    def _zero_with_hw_time(self, event: TraceEvent, the_args: str) -> TraceEvent:
-        # check if event with zero duration has non-zero HW cycle diff
-        if math.isclose(event.get("dur", -1.0), 0.0, abs_tol=1e-9) and has_hw_ts(event, the_args):
-            if get_hw_ts(event, 1, the_args) != get_hw_ts(event, 5, the_args):
-                self.warnings['zero_with_hw_time'].update()
-        return event
-
     # update event data with things like ts-offset or ts-scaling
     def updated_event(self, event: TraceEvent) -> TraceEvent:
         the_args = self._detect_args_type(event)
@@ -286,13 +257,11 @@ class JsonEventTraceIngest(AbstractTraceIngest):
             data_dialect: InputDialect,
             scale: float = 1.0,
             keep_processed: bool = False,
-            show_warnings: bool = True,
             verification_mode: bool = False) -> None:
         super().__init__(source_uri,
                          jobdata=jobdata,
                          data_dialect=data_dialect,
                          scale=scale,
-                         show_warnings=show_warnings,
                          verification_mode=verification_mode)
 
         self.data: dict = {}
@@ -361,34 +330,14 @@ class JsonEventTraceIngest(AbstractTraceIngest):
         else:
             return None
 
-    def sane_event(self, event: TraceEvent) -> Optional[TraceEvent]:
-        if "dur" not in event:
-            return event
-
-        if event["dur"] < 0.0:
-            self.issue_warning('negative_duration')
-            return None
-
-        if math.isclose(event["dur"], 0.0, abs_tol=1e-9):
-            self.issue_warning('zero_duration')
-            return event
-
-        return event
-
     def build_complete_event(self) -> TraceEvent:
-        def _torch_prof_or_none(evtype) -> TraceEvent:
-            if evtype == "M":
-                return event
-            else:
-                return self.sane_event(event)
-
         event = self.get_next_event()
         if not event:
             raise StopIteration
 
         # ignore anything that's not B/E
         if event["ph"] not in "BE":
-            return _torch_prof_or_none(event["ph"])
+            return event
 
         open_event = None
         if not self.pending_close and event["ph"] == "B":
@@ -407,18 +356,12 @@ class JsonEventTraceIngest(AbstractTraceIngest):
             open_event["dur"] = event["ts"] - open_event["ts"]
             self.pending_close = False
 
-            return self.sane_event(open_event)
+            return open_event
         else:
             assert False, f'Expected to find E-event in {self.source_uri}. Found {event["ph"]}'
 
-    def issue_warning(self, warn_class: str) -> None:
-        self.warnings[warn_class].update()
-
     def __next__(self):
-        event = self.build_complete_event()
-        while not event:
-            event = self.build_complete_event()
-        return event
+        return self.build_complete_event()
 
 
 class MemoryJsonTraceIngest(JsonEventTraceIngest):
@@ -431,7 +374,6 @@ class MemoryJsonTraceIngest(JsonEventTraceIngest):
             source_uri,
             jobdata: GlobalIngestData = GlobalIngestData(),
             scale: float = 1.0,
-            show_warnings: bool = True,
             direct_data: memoryview = None,
             verification_mode: bool = False):
         keep_processed = True
@@ -444,7 +386,6 @@ class MemoryJsonTraceIngest(JsonEventTraceIngest):
             data_dialect,
             scale,
             keep_processed,
-            show_warnings,
             verification_mode=verification_mode)
 
         self._initialize_data(data)
@@ -460,7 +401,6 @@ class JsonFileEventTraceIngest(JsonEventTraceIngest):
             jobdata: GlobalIngestData = GlobalIngestData(),
             scale: float = 1.0,
             keep_processed: bool = False,
-            show_warnings: bool = True,
             verification_mode: bool = False):
 
         try:
@@ -477,7 +417,6 @@ class JsonFileEventTraceIngest(JsonEventTraceIngest):
             data_dialect,
             scale,
             keep_processed,
-            show_warnings,
             verification_mode=verification_mode)
 
         self._initialize_data(data)
@@ -488,8 +427,8 @@ try:
     from perfetto.trace_processor import TraceProcessor  # type: ignore
 
     class ProtobufIngest(AbstractTraceIngest):
-        def __init__(self, source_uri, show_warnings: bool = True) -> None:
-            super().__init__(source_uri, show_warnings=show_warnings)
+        def __init__(self, source_uri) -> None:
+            super().__init__(source_uri)
 
             self._index = 0
             self.tp = TraceProcessor(trace=source_uri)
@@ -577,12 +516,10 @@ class MultifileIngest(AbstractTraceIngest):
     def __init__(
             self,
             source_uri,
-            show_warnings: bool = True,
             direct_data: memoryview = None,
             verification_mode: bool = False) -> None:
         super().__init__(
             "top_level_multifile",
-            show_warnings=show_warnings,
             verification_mode=verification_mode)
 
         self.split_pattern = re.compile(r"[,\s]")
@@ -605,14 +542,12 @@ class MultifileIngest(AbstractTraceIngest):
         if self.ftype == self.FTYPE_JSON:
             self.ingesters.append(JsonFileEventTraceIngest(
                 ingest,
-                show_warnings=self.show_warnings,
                 verification_mode=self.verification_mode))
         elif self.ftype == self.FTYPE_PFTRACE:
             self.ingesters.append(ProtobufIngest(ingest))
         elif self.ftype == self.FTYPE_API:
             self.ingesters.append(MemoryJsonTraceIngest(
                 ingest,
-                show_warnings=self.show_warnings,
                 direct_data=self.direct_data,
                 verification_mode=self.verification_mode))
         else:
@@ -652,8 +587,6 @@ class MultifileIngest(AbstractTraceIngest):
                     self.disable_ingest(idx)
                     break
         # no extra 'updateEvent' here. That's already done in the specific ingesters
-        event = self._zero_with_hw_time(event, self._detect_args_type(event))
-
         return event
 
     def update_event_front(self, event, idx):
