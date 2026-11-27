@@ -15,6 +15,8 @@ class TIDMappingContext(AbstractContext):
         super().__init__()
         self.tid_original = []
         self.tid_remap = []
+        self.remap_start = remap_start
+        self.remap_step = remap_step
 
         # Let's initialize the tid_remap list
         for rid in range(remap_size):
@@ -42,6 +44,10 @@ def map_tid_to_range(event: TraceEvent, context: AbstractContext) -> list[TraceE
 
     # check if the tid is the tid_original list
     if tid not in context.tid_original:
+        if len(context.tid_original) >= len(context.tid_remap):
+            context.tid_remap.append(
+                context.remap_start + len(context.tid_remap) * context.remap_step
+            )
         # append tid to the tid_orginal list
         context.tid_original.append(tid)
 
