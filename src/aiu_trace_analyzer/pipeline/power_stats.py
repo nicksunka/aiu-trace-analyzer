@@ -164,7 +164,7 @@ def analyze_power_statistics(event: TraceEvent, context: AbstractContext) -> lis
     assert isinstance(context, PowerStatisticsContext)
 
     ts = event.get("ts")
-    if not ts:
+    if ts is None:
         return [event]
 
     # Identify Power Counter events
