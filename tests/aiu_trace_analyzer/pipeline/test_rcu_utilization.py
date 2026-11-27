@@ -140,28 +140,26 @@ def test_rcu_util_category(test_args: str, num_rows: int, num_columns: int, tmp_
     assert txt_dims[1] == num_columns
 
 
-# Test cases for exception catching during similarity computation
-zerodiv_test_cases = [
-    # (test_id, event_data, table_data, description)
-    ("zero_dataitems", [("kernel1", 100.0)], [],
-     "table fingerprint has zero dataitems"),
-    ("zero_totaltime", [("kernel1", 0.0)], [("kernel1", 100.0)],
-     "event fingerprint has zero totaltime"),
-    ("both_zero", [("kernel1", 0.0)], [],
-     "both dataitems and totaltime are zero"),
+# Check similarity warning behavior
+similarity_test_cases = [
+    ("empty_table", [("kernel1", 100.0)], [], False),
+    ("zero_observed", [("kernel1", 0.0)], [("kernel1", 100.0)], True),
+    ("zero_observed_empty_table", [("kernel1", 0.0)], [], False),
+    ("both_zero", [("kernel1", 0.0)], [("kernel1", 0.0)], True),
+    ("normal", [("kernel1", 10.0)], [("kernel1", 5.0)], False),
 ]
 
 
-@pytest.mark.parametrize("test_id,event_data,table_data,description",
-                         zerodiv_test_cases)
-def test_update_fprint_matches_catches_zerodivision(
-        test_id, event_data, table_data, description,
+@pytest.mark.parametrize("test_id,event_data,table_data,expected_warning",
+                         similarity_test_cases)
+def test_update_fprint_matches_warning_state(
+        test_id, event_data, table_data, expected_warning,
         multircu_single, rcu_without_table):
-    """Test that update_fprint_matches catches ZeroDivisionError during similarity computation"""
-    # Create a table fingerprint that will cause division by zero
-    bad_fprint = RCUTableFingerprint()
+    """Check whether similarity errors are actually reported."""
+    # Create a reference fingerprint
+    table_fprint = RCUTableFingerprint()
     for kernel, time in table_data:
-        bad_fprint.add(kernel, time)
+        table_fprint.add(kernel, time)
 
     # Create an event fingerprint
     event_fprint = RCUTableFingerprint()
@@ -172,12 +170,13 @@ def test_update_fprint_matches_catches_zerodivision(
     multircu_single.fingerprints["test_job"] = event_fprint
 
     # Use the existing rcu_without_table fixture and add the bad fingerprint
-    rcu_without_table.fingerprints = {"bad_table": bad_fprint}
+    rcu_without_table.fingerprints = {"table": table_fprint}
     multircu_single.rcuctx = {"mock": rcu_without_table}
 
-    # This should not raise an exception; it should catch ZeroDivisionError
-    # and issue a warning instead
+    # Similarity errors should be reported without raising an exception
     multircu_single.update_fprint_matches()
 
-    # Verify that the similarity_error warning was issued
-    assert "similarity_error" in multircu_single.warnings, f"Failed for case: {description}"
+    # Check the warning state and count
+    warning = multircu_single.warnings["similarity_error"]
+    assert warning.has_warning() is expected_warning
+    assert warning.args_list["count"] == int(expected_warning)
