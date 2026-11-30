@@ -30,7 +30,7 @@ class _SanityWarnings:
             set(silenced_findings or set()) & _SILENCEABLE_FINDINGS
         )
 
-        super().__init__(warnings=[
+        AbstractContext.__init__(self, warnings=[
             TraceWarning(
                 name="missing_required_key",
                 text="SAN: Detected {d[count]} event(s) missing a required key.",
@@ -110,7 +110,11 @@ def sanity_check(event: TraceEvent, context: AbstractContext) -> list[TraceEvent
 
     duration = event["dur"]
 
-    if isinstance(duration, bool) or not isinstance(duration, (int, float)):
+    if (
+            isinstance(duration, bool)
+            or not isinstance(duration, (int, float))
+            or not math.isfinite(duration)
+    ):
         context.record_finding(
             "invalid_duration",
             event_location(event),
@@ -133,17 +137,20 @@ def sanity_check(event: TraceEvent, context: AbstractContext) -> list[TraceEvent
     )
 
     args_key = event_args_key(event)
-    if has_hw_ts(event, args_key):
-        ts1 = get_hw_ts(event, 1, args_key)
-        ts5 = get_hw_ts(event, 5, args_key)
-        if ts1 != ts5:
-            context.record_finding(
-                "zero_with_hw_time",
-                {
-                    **event_location(event),
-                    "ts1": ts1,
-                    "ts5": ts5,
-                },
-            )
+    try:
+        if has_hw_ts(event, args_key):
+            ts1 = get_hw_ts(event, 1, args_key)
+            ts5 = get_hw_ts(event, 5, args_key)
+            if ts1 != ts5:
+                context.record_finding(
+                    "zero_with_hw_time",
+                    {
+                        **event_location(event),
+                        "ts1": ts1,
+                        "ts5": ts5,
+                    },
+                )
+    except (KeyError, TypeError, ValueError, IndexError):
+        pass
 
     return [event]

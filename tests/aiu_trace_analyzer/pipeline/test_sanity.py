@@ -206,81 +206,68 @@ def test_verification_sanity_reports_pass_when_no_findings():
     } in report["test_results"]
 
 
-def test_negative_duration_warns_and_drops_in_pipeline():
+@pytest.mark.parametrize(
+    "ctx_cls, negative_is_error",
+    [
+        (PipelineSanityCheckContext, False),
+        (VerificationSanityCheckContext, True),
+    ],
+)
+@pytest.mark.parametrize(
+    "duration, cycles_ts, kept, finding_name, expected_count, expected_is_error",
+    [
+        (-1.0, None, False, "negative_duration", 1, None),
+        ("bad", None, False, "invalid_duration", 1, True),
+        (float("nan"), None, False, "invalid_duration", 1, True),
+        (float("inf"), None, False, "invalid_duration", 1, True),
+        (True, None, False, "invalid_duration", 1, True),
+        (0.0, None, True, "zero_duration", 1, False),
+        (0.0, [10, 10, 10, 10, 20], True, "zero_with_hw_time", 1, False),
+        (0.0, [10, 10, 10, 10, 10], True, "zero_with_hw_time", 0, False),
+        (1.0, None, True, "zero_duration", 0, False),
+    ],
+)
+def test_duration_checks_match_between_pipeline_and_verification(
+        ctx_cls,
+        negative_is_error,
+        duration,
+        cycles_ts,
+        kept,
+        finding_name,
+        expected_count,
+        expected_is_error):
+    ctx = ctx_cls()
+    event = _duration_event(duration, cycles_ts=cycles_ts)
+
+    result = sanity_check(event, ctx)
+
+    assert result == ([event] if kept else [])
+
+    finding = ctx.warnings[finding_name].to_finding_args()
+    assert finding["count"] == expected_count
+
+    expected_error = (
+        negative_is_error
+        if expected_is_error is None
+        else expected_is_error
+    )
+    assert finding["is_error"] is expected_error
+
+
+def test_malformed_hw_timestamp_does_not_raise():
     ctx = PipelineSanityCheckContext()
-    event = _duration_event(-1.0)
+    event = _duration_event(0.0, cycles_ts=[10, 10, 10, 10, None])
 
-    result = sanity_check(event, ctx)
-
-    finding = ctx.warnings["negative_duration"].to_finding_args()
-    assert result == []
-    assert finding["count"] == 1
-    assert finding["is_error"] is False
-    assert finding["instances"][0]["dur"] == -1.0
-
-
-def test_negative_duration_fails_verification_and_drops():
-    ctx = VerificationSanityCheckContext()
-    event = _duration_event(-1.0)
-
-    result = sanity_check(event, ctx)
-
-    finding = ctx.warnings["negative_duration"].to_finding_args()
-    assert result == []
-    assert finding["count"] == 1
-    assert finding["is_error"] is True
-
-
-def test_invalid_duration_is_error_and_drops():
-    ctx = PipelineSanityCheckContext()
-    event = _duration_event("invalid")
-
-    result = sanity_check(event, ctx)
-
-    finding = ctx.warnings["invalid_duration"].to_finding_args()
-    assert result == []
-    assert finding["count"] == 1
-    assert finding["is_error"] is True
-
-
-def test_zero_duration_warns_and_is_kept():
-    ctx = PipelineSanityCheckContext()
-    event = _duration_event(0.0)
-
-    result = sanity_check(event, ctx)
-
-    finding = ctx.warnings["zero_duration"].to_finding_args()
-    assert result == [event]
-    assert finding["count"] == 1
-    assert finding["is_error"] is False
-
-
-def test_zero_duration_with_nonzero_hw_time_warns_and_is_kept():
-    ctx = PipelineSanityCheckContext()
-    event = _duration_event(0.0, cycles_ts=[10, 10, 10, 10, 20])
-
-    result = sanity_check(event, ctx)
-
-    assert result == [event]
-    assert ctx.warnings["zero_duration"].to_finding_args()["count"] == 1
-    assert ctx.warnings["zero_with_hw_time"].to_finding_args()["count"] == 1
-
-
-def test_zero_duration_with_zero_hw_time_has_no_hw_warning():
-    ctx = PipelineSanityCheckContext()
-    event = _duration_event(0.0, cycles_ts=[10, 10, 10, 10, 10])
-
-    result = sanity_check(event, ctx)
-
-    assert result == [event]
+    assert sanity_check(event, ctx) == [event]
     assert ctx.warnings["zero_duration"].to_finding_args()["count"] == 1
     assert ctx.warnings["zero_with_hw_time"].to_finding_args()["count"] == 0
 
 
-def test_duration_checks_are_independent_of_phase():
+@pytest.mark.parametrize("phase", ["X", "B", "E", "i", "M"])
+def test_duration_checks_are_independent_of_phase(phase):
     ctx = PipelineSanityCheckContext()
     event = _duration_event(-1.0)
-    event["ph"] = "i"
+    event["ph"] = phase
 
     assert sanity_check(event, ctx) == []
     assert ctx.warnings["negative_duration"].to_finding_args()["count"] == 1
