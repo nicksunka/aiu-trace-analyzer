@@ -40,7 +40,6 @@ from aiu_trace_analyzer.pipeline.filter import FilterPatternEventContext
 from aiu_trace_analyzer.pipeline.dma import DataTransferExtractionContext
 from aiu_trace_analyzer.pipeline.stats import StatsExtractionContext
 from aiu_trace_analyzer.pipeline.stats_v2 import EventStatsTrackerContext
-from aiu_trace_analyzer.pipeline.mp_sync import MpTsCalibContext
 from aiu_trace_analyzer.pipeline.mp_sync_v2 import MpTsCalibV2Context
 from aiu_trace_analyzer.pipeline.coll_group import CollectiveGroupingContext, CommunicationGroupContext
 from aiu_trace_analyzer.pipeline.mp_sync_tight import MpSyncTightContext
@@ -85,7 +84,6 @@ from aiu_trace_analyzer.pipeline.stats_v2 import calculate_stats_v2
 from aiu_trace_analyzer.pipeline.mp_calc_bw import mp_calc_bw
 from aiu_trace_analyzer.pipeline.mp_calc_bw_v2 import mp_calc_bw_v2
 
-from aiu_trace_analyzer.pipeline.mp_sync import mp_ts_calibration
 from aiu_trace_analyzer.pipeline.mp_sync_v2 import mp_ts_calibration_v2
 from aiu_trace_analyzer.pipeline.mp_sync_tight import mp_sync_tight_v1
 from aiu_trace_analyzer.pipeline.drop_global_event import drop_global_events
