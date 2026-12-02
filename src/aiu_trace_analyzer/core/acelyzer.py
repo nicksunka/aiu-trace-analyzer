@@ -16,7 +16,7 @@ import aiu_trace_analyzer.export.exporter as output
 import aiu_trace_analyzer.logger as aiulog
 import aiu_trace_analyzer.pipeline as event_pipe
 import aiu_trace_analyzer.verification as verify_pipe
-from aiu_trace_analyzer.pipeline.sanity import _SILENCEABLE_FINDINGS
+from aiu_trace_analyzer.pipeline.sanity import SILENCEABLE_FINDINGS
 from aiu_trace_analyzer import __version__
 
 
@@ -124,11 +124,11 @@ class Acelyzer:
             "no_count_types": "M",
         },
 
+        # advisory input findings hidden by --disable_input_warnings
+        "silenced_findings": SILENCEABLE_FINDINGS,
+
         # by default use regular (or provided) stage processing profile and not verification mode
         "verification_mode": False,
-
-        # advisory input findings hidden by --disable_input_warnings
-        "silenced_findings": _SILENCEABLE_FINDINGS,
         "verification_profile": os.path.join(os.path.dirname(__file__), "../profiles/verification.json"),
     }
 

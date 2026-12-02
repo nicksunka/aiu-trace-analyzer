@@ -14,23 +14,23 @@ from aiu_trace_analyzer.types import TraceEvent, TraceWarning
 
 
 _REQUIRED_KEYS = ["ph", "ts", "pid", "name"]
-_SILENCEABLE_FINDINGS = {
+SILENCEABLE_FINDINGS = {
     "negative_duration",
     "zero_duration",
     "zero_with_hw_time",
 }
 
 
-class _SanityWarnings:
+class _SanityWarnings(AbstractContext):
     def __init__(
             self,
             negative_duration_error: bool = False,
             silenced_findings: set[str] = None) -> None:
         self.silenced_findings = (
-            set(silenced_findings or set()) & _SILENCEABLE_FINDINGS
+            set(silenced_findings or set()) & SILENCEABLE_FINDINGS
         )
 
-        AbstractContext.__init__(self, warnings=[
+        super().__init__(warnings=[
             TraceWarning(
                 name="missing_required_key",
                 text="SAN: Detected {d[count]} event(s) missing a required key.",
