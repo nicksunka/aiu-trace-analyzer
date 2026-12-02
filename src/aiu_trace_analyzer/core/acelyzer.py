@@ -16,6 +16,7 @@ import aiu_trace_analyzer.export.exporter as output
 import aiu_trace_analyzer.logger as aiulog
 import aiu_trace_analyzer.pipeline as event_pipe
 import aiu_trace_analyzer.verification as verify_pipe
+from aiu_trace_analyzer.pipeline.sanity import SILENCEABLE_FINDINGS
 from aiu_trace_analyzer import __version__
 
 
@@ -122,6 +123,9 @@ class Acelyzer:
             "ts_end": sys.float_info.max,
             "no_count_types": "M",
         },
+
+        # advisory input findings hidden by --disable_input_warnings
+        "silenced_findings": SILENCEABLE_FINDINGS,
 
         # by default use regular (or provided) stage processing profile and not verification mode
         "verification_mode": False,
@@ -409,7 +413,7 @@ class Acelyzer:
                             default=self.defaults["flex_ts_fix"],
                             help="Enable an experimental per-job time-stamp adjustment.")
 
-        parser.add_argument("--disable_input_warnings", action="store_true", default=True,
+        parser.add_argument("--disable_input_warnings", action="store_true", default=False,
                             help="Disable warnings encountered while ingesting data.")
 
         parser.add_argument("--comm_summarize_seq", action="store_true",
@@ -515,9 +519,14 @@ class Acelyzer:
                                       args,
                                       exporter: output.AbstractTraceExporter):
 
+        silenced_findings = set()
+        if args.disable_input_warnings:
+            silenced_findings = set(self.defaults["silenced_findings"])
+
         process.register_stage(
             callback=event_pipe.sanity_check,
-            context=event_pipe.PipelineSanityCheckContext())
+            context=event_pipe.PipelineSanityCheckContext(
+                silenced_findings=silenced_findings))
 
         ##############################################################
         # frequency detection and per-job offset correction
