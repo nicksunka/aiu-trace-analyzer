@@ -142,18 +142,19 @@ def test_rcu_util_category(test_args: str, num_rows: int, num_columns: int, tmp_
 
 # Check similarity warning behavior
 similarity_test_cases = [
-    ("empty_table", [("kernel1", 100.0)], [], False),
-    ("zero_observed", [("kernel1", 0.0)], [("kernel1", 100.0)], True),
-    ("zero_observed_empty_table", [("kernel1", 0.0)], [], False),
-    ("both_zero", [("kernel1", 0.0)], [("kernel1", 0.0)], True),
-    ("normal", [("kernel1", 10.0)], [("kernel1", 5.0)], False),
+    pytest.param([("kernel1", 100.0)], [], False, id="empty_table"),
+    pytest.param([("kernel1", 0.0)], [("kernel1", 100.0)], True, id="zero_observed"),
+    pytest.param([("kernel1", 0.0)], [], False, id="zero_observed_empty_table"),
+    pytest.param([("kernel1", 0.0)], [("kernel1", 0.0)], True, id="both_zero"),
+    pytest.param([], [], True, id="both_empty"),
+    pytest.param([("kernel1", 10.0)], [("kernel1", 5.0)], False, id="normal"),
 ]
 
 
-@pytest.mark.parametrize("test_id,event_data,table_data,expected_warning",
+@pytest.mark.parametrize("event_data,table_data,expected_warning",
                          similarity_test_cases)
 def test_update_fprint_matches_warning_state(
-        test_id, event_data, table_data, expected_warning,
+        event_data, table_data, expected_warning,
         multircu_single, rcu_without_table):
     """Check whether similarity errors are actually reported."""
     # Create a reference fingerprint
