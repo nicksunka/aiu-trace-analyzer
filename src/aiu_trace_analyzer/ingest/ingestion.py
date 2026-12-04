@@ -361,7 +361,10 @@ class JsonEventTraceIngest(AbstractTraceIngest):
             assert False, f'Expected to find E-event in {self.source_uri}. Found {event["ph"]}'
 
     def __next__(self):
-        return self.build_complete_event()
+        event = self.build_complete_event()
+        while not event:
+            event = self.build_complete_event()
+        return event
 
 
 class MemoryJsonTraceIngest(JsonEventTraceIngest):

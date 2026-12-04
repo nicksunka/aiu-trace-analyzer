@@ -195,17 +195,6 @@ def test_ingestion_keeps_zero_and_negative_duration_events(
             "dur": -1.0,
             "args": {},
         },
-    ]
-    json_ingest._len = len(json_ingest.data)
-
-    events = list(json_ingest)
-
-    assert [event["dur"] for event in events] == [0.0, -1.0]
-
-
-def test_ingestion_keeps_negative_duration_from_be_pair(
-        json_ingest: JsonFileEventTraceIngest):
-    json_ingest.data = [
         {
             "name": "paired",
             "ph": "B",
@@ -225,10 +214,10 @@ def test_ingestion_keeps_negative_duration_from_be_pair(
     ]
     json_ingest._len = len(json_ingest.data)
 
-    event = next(json_ingest)
+    events = list(json_ingest)
 
-    assert event["ph"] == "X"
-    assert event["dur"] == -5.0
+    assert len(events) == len(json_ingest.data) - 1
+    assert [event["dur"] for event in events] == [0.0, -1.0, -5.0]
 
 
 def test_verification_mode_adds_rank_without_scaling(json_input):
