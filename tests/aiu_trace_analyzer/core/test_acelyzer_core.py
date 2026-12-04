@@ -150,6 +150,8 @@ class TestParseEventLimitType:
 
 _BASE_INPUT = "tests/test_data/basic_event_test_cases.json"
 
+_CLEAN_VERIFICATION_INPUT = "tests/test_data/torch_clean_verification.json"
+
 # Minimal trace with a kernel outside its ScheduleCompute parent window.
 # Parent covers [100, 200]; kernel starts at 250 → violation → rc=1.
 _VIOLATION_TRACE = json.dumps({
@@ -168,9 +170,9 @@ def test_c1_verification_mode_default_output():
 
 
 def test_c2_clean_trace_returns_rc_zero():
-    with open(_BASE_INPUT) as f:
-        buf = f.read().encode()
-    ace = Acelyzer(["-i", "api://jsonbuffer", "-V", "--disable_file"], in_data=buf)
+    ace = Acelyzer(
+        ["-i", _CLEAN_VERIFICATION_INPUT, "-V", "--disable_file"],
+    )
     rc = ace.run()
     assert rc == 0
     assert isinstance(ace.exporter, VerificationReportExporter)

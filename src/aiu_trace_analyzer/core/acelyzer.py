@@ -165,7 +165,6 @@ class Acelyzer:
         try:
             importer = ingest.MultifileIngest(
                 source_uri=self.args.input,
-                show_warnings=(not self.args.disable_input_warnings),
                 direct_data=self.direct_data,
                 verification_mode=self.args.verification_mode
             )
