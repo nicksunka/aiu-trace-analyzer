@@ -329,7 +329,7 @@ class NormalizationContext(AbstractHashQueueContext):
                 self._INTERVAL_KEY: EventStats()}
 
         if event["dur"] <= 0.0:
-            # no frequency information in zero-duration events (ingestion already warns about those)
+            # no frequency information in zero-duration events (the sanity stage already warns about those)
             self.warnings["zero_dur_freq"].update()
             return
 
