@@ -5,7 +5,7 @@ Guard: HW timestamps and power values are accessed only through aiu_trace_analyz
 
 Fails if any other module of the package uses the raw arg keys of either dialect:
   - timestamp keys (TS1..TS5, cycles_ts) as any string constant
-  - power keys (Power, charge) as a dict key: x["Power"], "Power" in x, x.get("Power")
+  - power keys (Power, power_consumed) as a dict key: x["Power"], "Power" in x, x.get("Power")
     ("Power" is also used as the name of the generated counter events, which is fine)
 '''
 
@@ -17,7 +17,7 @@ import aiu_trace_analyzer
 _PKG_DIR = Path(aiu_trace_analyzer.__file__).parent
 
 _TS_KEYS = {"TS1", "TS2", "TS3", "TS4", "TS5", "cycles_ts"}
-_POWER_KEYS = {"Power", "charge"}
+_POWER_KEYS = {"Power", "power_consumed"}
 
 # modules that define or implement the HW data layout
 _EXCLUDED_FILES = {"hw_data.py", "dialect.py"}
@@ -89,9 +89,9 @@ def test_guard_detects_raw_keys():
     source = '''
 x = event["args"]["TS3"]
 if "Power" in event["args"]:
-    y = event["args"].get("charge")
+    y = event["args"].get("power_consumed")
 name = "Power"   # counter name, not a key access
 '''
     finder = _RawKeyFinder("pipeline/example.py")
     finder.visit(ast.parse(source))
-    assert [f.split(" ")[-1] for f in finder.findings] == ["'TS3'", "'Power'", "'charge'"]
+    assert [f.split(" ")[-1] for f in finder.findings] == ["'TS3'", "'Power'", "'power_consumed'"]
