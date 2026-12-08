@@ -2,6 +2,8 @@
 
 from unittest.mock import patch
 
+import pytest
+
 from aiu_trace_analyzer.pipeline.cmpt_collection import (
     QueueingCounterContext,
     queueing_counter,
@@ -43,7 +45,8 @@ def test_queue_counter_tracks_processes_separately():
     ]
 
 
-def test_queueing_counter_keep_prep():
+@pytest.mark.parametrize("keep_prep", [True, False])
+def test_queueing_counter_keep_prep(keep_prep):
     context = QueueingCounterContext()
     event = {
         "ph": "X",
@@ -54,29 +57,9 @@ def test_queueing_counter_keep_prep():
     }
 
     with patch.object(PipelineContextTool, "is_category", return_value=True):
-        result = queueing_counter(event, context, {"keep_prep": True})
+        result = queueing_counter(event, context, {"keep_prep": keep_prep})
 
-    assert result == [event]
-    assert [
-        (counter["ts"], counter["args"]["Concurrency"])
-        for counter in context.drain()
-    ] == [(1.0, 1), (3.0, 0)]
-
-
-def test_queueing_counter_drops_prep_by_default():
-    context = QueueingCounterContext()
-    event = {
-        "ph": "X",
-        "name": "op Cmpt Prep",
-        "pid": 0,
-        "ts": 1.0,
-        "dur": 2.0,
-    }
-
-    with patch.object(PipelineContextTool, "is_category", return_value=True):
-        result = queueing_counter(event, context, {"keep_prep": False})
-
-    assert result == []
+    assert result == ([event] if keep_prep else [])
     assert [
         (counter["ts"], counter["args"]["Concurrency"])
         for counter in context.drain()
