@@ -1,5 +1,8 @@
 # Copyright 2024-2025 IBM Corporation
 
+# Deprecated: This legacy multi-process timestamp calibration is not used
+# by the current pipeline. Retained for review/rework with Torch traces.
+
 import copy
 
 from aiu_trace_analyzer.types import TraceEvent
