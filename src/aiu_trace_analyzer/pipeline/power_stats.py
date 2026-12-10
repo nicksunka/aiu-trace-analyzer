@@ -1,5 +1,7 @@
 # Copyright 2024-2026 IBM Corporation
 
+from math import isclose
+
 import aiu_trace_analyzer.logger as aiulog
 from aiu_trace_analyzer.types import TraceEvent
 from aiu_trace_analyzer.pipeline import AbstractContext
@@ -164,7 +166,7 @@ def analyze_power_statistics(event: TraceEvent, context: AbstractContext) -> lis
     assert isinstance(context, PowerStatisticsContext)
 
     ts = event.get("ts")
-    if ts is None:
+    if ts is None or isclose(ts, 0.0, abs_tol=1e-9):
         return [event]
 
     # Identify Power Counter events

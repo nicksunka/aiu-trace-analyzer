@@ -6,7 +6,7 @@ from aiu_trace_analyzer.pipeline.power_stats import (
 )
 
 
-def test_power_statistics_accepts_zero_timestamp():
+def test_power_statistics_skips_zero_timestamp():
     context = PowerStatisticsContext()
 
     events = [
@@ -17,10 +17,11 @@ def test_power_statistics_accepts_zero_timestamp():
     for event in events:
         assert analyze_power_statistics(event, context) == [event]
 
-    assert context.power_periods == [(0.0, 10.0, 5)]
+    assert context.last_power_sample == (10.0, 8)
+    assert context.power_periods == []
 
 
-def test_power_statistics_accepts_zero_timestamp_kernel():
+def test_power_statistics_skips_zero_timestamp_kernel():
     context = PowerStatisticsContext()
 
     for ts in (0.0, 10.0):
@@ -32,7 +33,7 @@ def test_power_statistics_accepts_zero_timestamp_kernel():
         }
         analyze_power_statistics(event, context)
 
-    assert context.kernel_periods == [(0.0, 5.0), (10.0, 15.0)]
+    assert context.kernel_periods == [(10.0, 15.0)]
 
 
 def test_power_statistics_skips_missing_timestamp():
