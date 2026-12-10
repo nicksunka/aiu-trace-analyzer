@@ -38,7 +38,7 @@ def test_json_input(json_input, capsys):
     for _ in json_ingest.__iter__():
         count += 1
 
-    assert count == 23
+    assert count == 24
     capsys.readouterr()
     del json_ingest
 
@@ -174,31 +174,50 @@ def test_json_iterator(generate_event_list, exp_len, json_input):
     assert count == exp_len, "Unexpected number of events"
 
 
-warnings_to_test = [
-    ("zero_duration", "with zero duration", 3, JsonFileEventTraceIngest),
-    ("negative_duration", "negative duration event", 1, JsonFileEventTraceIngest),
-    ("zero_with_hw_time", "zero wallclock but nonzero HW time", 1, MultifileIngest)
-]
+def test_ingestion_keeps_zero_and_negative_duration_events(
+        json_ingest: JsonFileEventTraceIngest):
+    json_ingest.data = [
+        {
+            "name": "zero",
+            "ph": "X",
+            "pid": 0,
+            "tid": 1,
+            "ts": 1.0,
+            "dur": 0.0,
+            "args": {},
+        },
+        {
+            "name": "negative",
+            "ph": "X",
+            "pid": 0,
+            "tid": 1,
+            "ts": 2.0,
+            "dur": -1.0,
+            "args": {},
+        },
+        {
+            "name": "paired",
+            "ph": "B",
+            "pid": 0,
+            "tid": 1,
+            "ts": 10.0,
+            "args": {},
+        },
+        {
+            "name": "paired",
+            "ph": "E",
+            "pid": 0,
+            "tid": 1,
+            "ts": 5.0,
+            "args": {},
+        },
+    ]
+    json_ingest._len = len(json_ingest.data)
 
+    events = list(json_ingest)
 
-@pytest.mark.parametrize("warning_class, expected_text, count, ingester_class", warnings_to_test)
-def test_summary_warnings(warning_class, expected_text, count, ingester_class, json_input, capsys):
-    # create obj for this test because we're testing __del__
-    # Create obj directly (not using fixture) to ensure proper deletion
-    ingest = ingester_class(json_input)
-
-    # iterate through events to create issued warnings
-    for _ in ingest:
-        pass
-
-    assert ingest.warnings[warning_class].has_warning() is True
-    assert ingest.warnings[warning_class].args_list['count'] == count
-
-    if ingest.warnings[warning_class].has_warning():
-        del ingest
-        output = capsys.readouterr()
-        assert "WARNING" in output.out
-        assert expected_text in output.out
+    assert len(events) == len(json_ingest.data) - 1
+    assert [event["dur"] for event in events] == [0.0, -1.0, -5.0]
 
 
 def test_verification_mode_adds_rank_without_scaling(json_input):

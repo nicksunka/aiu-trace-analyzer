@@ -16,6 +16,7 @@ import aiu_trace_analyzer.export.exporter as output
 import aiu_trace_analyzer.logger as aiulog
 import aiu_trace_analyzer.pipeline as event_pipe
 import aiu_trace_analyzer.verification as verify_pipe
+from aiu_trace_analyzer.pipeline.sanity import SILENCEABLE_FINDINGS
 from aiu_trace_analyzer import __version__
 
 
@@ -123,6 +124,9 @@ class Acelyzer:
             "no_count_types": "M",
         },
 
+        # advisory input findings hidden by --disable_input_warnings
+        "silenced_findings": SILENCEABLE_FINDINGS,
+
         # by default use regular (or provided) stage processing profile and not verification mode
         "verification_mode": False,
         "verification_profile": os.path.join(os.path.dirname(__file__), "../profiles/verification.json"),
@@ -161,7 +165,6 @@ class Acelyzer:
         try:
             importer = ingest.MultifileIngest(
                 source_uri=self.args.input,
-                show_warnings=(not self.args.disable_input_warnings),
                 direct_data=self.direct_data,
                 verification_mode=self.args.verification_mode
             )
@@ -409,8 +412,8 @@ class Acelyzer:
                             default=self.defaults["flex_ts_fix"],
                             help="Enable an experimental per-job time-stamp adjustment.")
 
-        parser.add_argument("--disable_input_warnings", action="store_true", default=True,
-                            help="Disable warnings encountered while ingesting data.")
+        parser.add_argument("--disable_input_warnings", action="store_true", default=False,
+                            help="Disable advisory input sanity warnings.")
 
         parser.add_argument("--comm_summarize_seq", action="store_true",
                             default=self.defaults["comm_summ"],
@@ -515,20 +518,14 @@ class Acelyzer:
                                       args,
                                       exporter: output.AbstractTraceExporter):
 
+        silenced_findings = set()
+        if args.disable_input_warnings:
+            silenced_findings = set(self.defaults["silenced_findings"])
+
         process.register_stage(
             callback=event_pipe.sanity_check,
-            context=event_pipe.PipelineSanityCheckContext())
-
-        ##############################################################
-        # Event preparation, cleanup, and sanitization
-        # register pre-processing: filtern events with broken time stamps (E < B)
-        process.register_stage(
-            callback=event_pipe.drop_timestamp_reversed_events,
-            context=event_pipe.InversedTSDetectionContext())
-        # register pre-processing: turn B/E into X-slices
-        process.register_stage(
-            callback=event_pipe.create_slice_from_BE,
-            context=event_pipe.SliceCreationContext(make_complete=True))
+            context=event_pipe.PipelineSanityCheckContext(
+                silenced_findings=silenced_findings))
 
         ##############################################################
         # frequency detection and per-job offset correction

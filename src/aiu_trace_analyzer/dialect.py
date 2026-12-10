@@ -221,7 +221,7 @@ class InputDialectTORCH(InputDialect):
         "acc_host_op": "is.cat;^(?!kernel$|gpu_|privateuse1_driver$)",
         # HW data layout (see hw_data.py): single key = list of all timestamps
         "hw_ts_key": "cycles_ts",
-        "hw_power_key": "charge",
+        "hw_power_key": "power_consumed",
         "hw_value_type": "int",
     }
 

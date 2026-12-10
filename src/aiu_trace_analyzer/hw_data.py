@@ -6,7 +6,7 @@ Dialect-aware access to the HW data of trace events: the 5 device cycle timestam
 The storage layout differs between input dialects and is defined by the dialect entries
 'hw_ts_key', 'hw_power_key', and 'hw_value_type' (see dialect.py):
   FLEX:  args["TS1"] ... args["TS5"], args["Power"]; values written back as decimal str
-  TORCH: args["cycles_ts"] = [ts1, ..., ts5], args["charge"]; values written back as int
+  TORCH: args["cycles_ts"] = [ts1, ..., ts5], args["power_consumed"]; values written back as int
 
 Input values may be int, decimal str, or hex str in either dialect. Getters always return numbers.
 Timestamp indices are 1-based to match the TS1..TS5 naming: get_hw_ts(event, 3) is TS3.

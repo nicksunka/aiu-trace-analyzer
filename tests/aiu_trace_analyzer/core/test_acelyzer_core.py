@@ -150,6 +150,8 @@ class TestParseEventLimitType:
 
 _BASE_INPUT = "tests/test_data/basic_event_test_cases.json"
 
+_CLEAN_VERIFICATION_INPUT = "tests/test_data/torch_clean_verification.json"
+
 # Minimal trace with a kernel outside its ScheduleCompute parent window.
 # Parent covers [100, 200]; kernel starts at 250 → violation → rc=1.
 _VIOLATION_TRACE = json.dumps({
@@ -168,9 +170,9 @@ def test_c1_verification_mode_default_output():
 
 
 def test_c2_clean_trace_returns_rc_zero():
-    with open(_BASE_INPUT) as f:
-        buf = f.read().encode()
-    ace = Acelyzer(["-i", "api://jsonbuffer", "-V", "--disable_file"], in_data=buf)
+    ace = Acelyzer(
+        ["-i", _CLEAN_VERIFICATION_INPUT, "-V", "--disable_file"],
+    )
     rc = ace.run()
     assert rc == 0
     assert isinstance(ace.exporter, VerificationReportExporter)
@@ -230,3 +232,30 @@ def test_verification_pipeline_registers_sanity_check_first(default_acelyzer):
 
     assert processor.stages[0][0].__name__ == "sanity_check"
     assert type(processor.stages[0][1]).__name__ == "VerificationSanityCheckContext"
+
+
+def test_disable_input_warnings_defaults_to_false():
+    ace = Acelyzer(["-i", _BASE_INPUT])
+    assert ace.args.disable_input_warnings is False
+
+
+def test_disable_input_warnings_silences_regular_sanity_findings(default_acelyzer):
+    from aiu_trace_analyzer.core.processing import EventProcessor
+    from aiu_trace_analyzer.core.stage_profile import StageProfile
+
+    default_acelyzer.args.disable_input_warnings = True
+    profile = StageProfile.from_json(default_acelyzer.args.profile)
+    processor = EventProcessor(profile=profile)
+
+    default_acelyzer.register_processing_functions(
+        processor,
+        default_acelyzer.args,
+        None,
+    )
+
+    context = processor.stages[0][1]
+    assert context.silenced_findings == {
+        "negative_duration",
+        "zero_duration",
+        "zero_with_hw_time",
+    }

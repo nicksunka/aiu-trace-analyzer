@@ -1,0 +1,31 @@
+{
+  "deviceProperties": [],
+  "traceEvents": [
+    {
+      "ph": "X",
+      "name": "clean_event_1",
+      "ts": 100.0,
+      "dur": 10.0,
+      "pid": 1,
+      "tid": 1,
+      "args": {}
+    },
+    {
+      "ph": "X",
+      "name": "clean_event_2",
+      "ts": 120.0,
+      "dur": 5.0,
+      "pid": 1,
+      "tid": 1,
+      "args": {}
+    },
+    {
+      "ph": "i",
+      "name": "clean_marker",
+      "ts": 130.0,
+      "pid": 1,
+      "tid": 1,
+      "args": {}
+    }
+  ]
+}

@@ -48,7 +48,7 @@ def _hw_args(dialect: str, encode, values=None, power=_POWER) -> dict:
         args = {k: encode(v) for k, v in zip(_FLEX_KEYS, values)}
         args["Power"] = encode(power)
     else:
-        args = {"cycles_ts": [encode(v) for v in values], "charge": encode(power)}
+        args = {"cycles_ts": [encode(v) for v in values], "power_consumed": encode(power)}
     return args
 
 
@@ -192,7 +192,7 @@ def test_get_hw_power_non_integer_str():
 @pytest.mark.parametrize("encoding", list(_ENCODINGS))
 def test_set_hw_power_writes_native_format(dialect, native_type, encoding):
     event = _event(dialect, encoding)
-    power_key = "Power" if dialect == "FLEX" else "charge"
+    power_key = "Power" if dialect == "FLEX" else "power_consumed"
     set_hw_power(event, int(get_hw_power(event)))
     assert type(event["args"][power_key]) is native_type
     assert event["args"][power_key] == native_type(_POWER)
@@ -213,7 +213,7 @@ def test_canonicalize_hw_data(dialect, encoding):
         assert event["args"]["Power"] == str(_POWER)
     else:
         assert event["args"]["cycles_ts"] == _VALUES
-        assert event["args"]["charge"] == _POWER
+        assert event["args"]["power_consumed"] == _POWER
 
 
 @pytest.mark.parametrize("args, expected", [
